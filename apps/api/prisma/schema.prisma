@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReplayStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum AttemptStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+model Inbox {
+  id                   String          @id @default(uuid())
+  name                 String
+  ingestTokenDigest    String          @unique
+  managementTokenDigest String         @unique
+  createdAt            DateTime        @default(now())
+  expiresAt            DateTime
+  events               Event[]
+  redactionRules       RedactionRule[]
+  capsules             Capsule[]
+  replayRuns           ReplayRun[]
+  @@index([expiresAt])
+}
+
+model Event {
+  id          String         @id @default(uuid())
+  inboxId     String
+  inbox       Inbox          @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  method      String
+  eventType   String
+  headers     Json
+  query       Json
+  body        Json
+  contentType String
+  payloadSize Int
+  receivedAt  DateTime       @default(now())
+  capsuleEvents CapsuleEvent[]
+  @@index([inboxId, receivedAt])
+}
+
+model RedactionRule {
+  id        String   @id @default(uuid())
+  inboxId   String
+  inbox     Inbox    @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  key       String
+  createdAt DateTime @default(now())
+  @@unique([inboxId, key])
+}
+
+model Capsule {
+  id        String         @id @default(uuid())
+  inboxId   String
+  inbox     Inbox          @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  name      String
+  note      String         @default("")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  events    CapsuleEvent[]
+  replayRuns ReplayRun[]
+  @@index([inboxId, createdAt])
+}
+
+model CapsuleEvent {
+  id              String   @id @default(uuid())
+  capsuleId       String
+  capsule         Capsule  @relation(fields: [capsuleId], references: [id], onDelete: Cascade)
+  sourceEventId   String?
+  sourceEvent     Event?   @relation(fields: [sourceEventId], references: [id], onDelete: SetNull)
+  position        Int
+  enabled         Boolean  @default(true)
+  relativeDelayMs Int
+  method          String
+  headers         Json
+  query           Json
+  body            Json
+  @@unique([capsuleId, position])
+}
+
+model ReplayRun {
+  id        String       @id @default(uuid())
+  inboxId   String
+  inbox     Inbox        @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  capsuleId String
+  capsule   Capsule      @relation(fields: [capsuleId], references: [id], onDelete: Cascade)
+  targetUrl String
+  timing    String
+  status    ReplayStatus @default(QUEUED)
+  createdAt DateTime     @default(now())
+  startedAt DateTime?
+  finishedAt DateTime?
+  attempts  ReplayAttempt[]
+  @@index([inboxId, createdAt])
+}
+
+model ReplayAttempt {
+  id              String        @id @default(uuid())
+  replayRunId     String
+  replayRun       ReplayRun     @relation(fields: [replayRunId], references: [id], onDelete: Cascade)
+  capsuleEventId  String
+  position        Int
+  status          AttemptStatus @default(PENDING)
+  statusCode      Int?
+  durationMs      Int?
+  responsePreview String?
+  errorCode       String?
+  createdAt       DateTime      @default(now())
+  @@index([replayRunId, position])
+}

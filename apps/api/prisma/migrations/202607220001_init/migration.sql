@@ -1,0 +1,14 @@
+CREATE TYPE "ReplayStatus" AS ENUM ('QUEUED','RUNNING','SUCCEEDED','PARTIAL','FAILED');
+CREATE TYPE "AttemptStatus" AS ENUM ('PENDING','RUNNING','SUCCEEDED','FAILED','SKIPPED');
+CREATE TABLE "Inbox" ("id" TEXT PRIMARY KEY,"name" TEXT NOT NULL,"ingestTokenDigest" TEXT NOT NULL UNIQUE,"managementTokenDigest" TEXT NOT NULL UNIQUE,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"expiresAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "Event" ("id" TEXT PRIMARY KEY,"inboxId" TEXT NOT NULL REFERENCES "Inbox"("id") ON DELETE CASCADE,"method" TEXT NOT NULL,"eventType" TEXT NOT NULL,"headers" JSONB NOT NULL,"query" JSONB NOT NULL,"body" JSONB NOT NULL,"contentType" TEXT NOT NULL,"payloadSize" INTEGER NOT NULL,"receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "RedactionRule" ("id" TEXT PRIMARY KEY,"inboxId" TEXT NOT NULL REFERENCES "Inbox"("id") ON DELETE CASCADE,"key" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE("inboxId","key"));
+CREATE TABLE "Capsule" ("id" TEXT PRIMARY KEY,"inboxId" TEXT NOT NULL REFERENCES "Inbox"("id") ON DELETE CASCADE,"name" TEXT NOT NULL,"note" TEXT NOT NULL DEFAULT '',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "CapsuleEvent" ("id" TEXT PRIMARY KEY,"capsuleId" TEXT NOT NULL REFERENCES "Capsule"("id") ON DELETE CASCADE,"sourceEventId" TEXT REFERENCES "Event"("id") ON DELETE SET NULL,"position" INTEGER NOT NULL,"enabled" BOOLEAN NOT NULL DEFAULT true,"relativeDelayMs" INTEGER NOT NULL,"method" TEXT NOT NULL,"headers" JSONB NOT NULL,"query" JSONB NOT NULL,"body" JSONB NOT NULL,UNIQUE("capsuleId","position"));
+CREATE TABLE "ReplayRun" ("id" TEXT PRIMARY KEY,"inboxId" TEXT NOT NULL REFERENCES "Inbox"("id") ON DELETE CASCADE,"capsuleId" TEXT NOT NULL REFERENCES "Capsule"("id") ON DELETE CASCADE,"targetUrl" TEXT NOT NULL,"timing" TEXT NOT NULL,"status" "ReplayStatus" NOT NULL DEFAULT 'QUEUED',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"startedAt" TIMESTAMP(3),"finishedAt" TIMESTAMP(3));
+CREATE TABLE "ReplayAttempt" ("id" TEXT PRIMARY KEY,"replayRunId" TEXT NOT NULL REFERENCES "ReplayRun"("id") ON DELETE CASCADE,"capsuleEventId" TEXT NOT NULL,"position" INTEGER NOT NULL,"status" "AttemptStatus" NOT NULL DEFAULT 'PENDING',"statusCode" INTEGER,"durationMs" INTEGER,"responsePreview" TEXT,"errorCode" TEXT,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "Inbox_expiresAt_idx" ON "Inbox"("expiresAt");
+CREATE INDEX "Event_inboxId_receivedAt_idx" ON "Event"("inboxId","receivedAt");
+CREATE INDEX "Capsule_inboxId_createdAt_idx" ON "Capsule"("inboxId","createdAt");
+CREATE INDEX "ReplayRun_inboxId_createdAt_idx" ON "ReplayRun"("inboxId","createdAt");
+CREATE INDEX "ReplayAttempt_replayRunId_position_idx" ON "ReplayAttempt"("replayRunId","position");
