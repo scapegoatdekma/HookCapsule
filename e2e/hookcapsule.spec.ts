@@ -4,6 +4,10 @@ test("webhook becomes a live capsule and export", async ({ page, request }, test
   await page.goto("/");
   const initialTheme = testInfo.project.name === "mobile-dark" ? "dark" : "light";
   await expect(page.locator("html")).toHaveAttribute("data-theme", initialTheme);
+  if (testInfo.project.name === "desktop-light") {
+    const pageHeight = await page.evaluate(() => ({ viewport: window.innerHeight, document: document.documentElement.scrollHeight }));
+    expect(pageHeight.document).toBeLessThanOrEqual(pageHeight.viewport);
+  }
   await page.getByRole("button", { name: "Переключить тему" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", initialTheme === "dark" ? "light" : "dark");
   await page.getByRole("button", { name: "Переключить тему" }).click();
