@@ -16,6 +16,7 @@ test("webhook becomes a live capsule and export", async ({ page, request }, test
   await page.getByLabel("Название проверки").fill("Сбой повторной оплаты");
   await page.getByRole("button", { name: /Создать приёмник/ }).click();
   await expect(page.getByText("Приём включён")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Отправьте два готовых webhook");
   const ingestUrl = await page.locator(".endpoint").textContent();
   expect(ingestUrl).toBeTruthy();
   await page.getByRole("button", { name: "Примеры команд" }).click();
@@ -28,14 +29,18 @@ test("webhook becomes a live capsule and export", async ({ page, request }, test
   await request.post(ingestUrl!, { data: { type: "payment.failed", paymentId: testInfo.project.name, email: "real-person@example.com", accessToken: "production-secret-token" }, headers: { "x-event-type": "payment.failed" } });
   await request.post(ingestUrl!, { data: { type: "payment.retry", paymentId: testInfo.project.name, email: "real-person@example.com" }, headers: { "x-event-type": "payment.retry" } });
   await expect(page.getByText("payment.failed")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Выберите оба события");
   await page.screenshot({ path: `docs/screenshots/inbox-${testInfo.project.name}.png`, fullPage: true });
   await page.locator(".check input").first().check({ force: true });
   await page.locator(".check input").nth(1).check({ force: true });
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Соберите события в сценарий");
   await page.getByRole("button", { name: /Собрать сценарий/ }).click();
   await expect(page.getByRole("heading", { name: /сценарий/ })).toBeVisible();
   await expect(page.locator(".sequenceItem")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Проверьте порядок");
   await page.getByRole("button", { name: "Запустить проверку" }).click();
   await expect(page.locator(".runStatus")).toHaveText("Всё работает", { timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Сохраните результат как автотест");
   await page.getByRole("button", { name: "Переключить язык" }).click();
   await expect(page.getByText("Results", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Switch language" }).click();
@@ -45,4 +50,5 @@ test("webhook becomes a live capsule and export", async ({ page, request }, test
   const artifact = await download;
   expect(artifact.suggestedFilename()).toBe("hookcapsule.zip");
   await artifact.saveAs(`test-results/hookcapsule-${testInfo.project.name}.zip`);
+  await expect(page.getByRole("region", { name: "Первый сценарий" })).toContainText("Инцидент превратился в автотест");
 });

@@ -7,7 +7,9 @@ export function StatusPulse({ state = "listening", label }: { state?: "listening
 
 export function ProductFlow({ active = 0 }: { active?: number }) {
   const { language, tr } = usePreferences();
-  const steps = language === "ru" ? [["Получаем", "Webhook приходит сюда"], ["Скрываем", "Секреты заменяются"], ["Повторяем", "Ошибка становится тестом"]] : [["Capture", "Webhook arrives here"], ["Redact", "Secrets are replaced"], ["Replay", "The failure becomes a test"]];
+  const steps = language === "ru"
+    ? [["Ловим", "Принимаем два webhook"], ["Скрываем", "Заменяем секреты"], ["Проверяем", "Повторяем их порядок"], ["Сохраняем", "Скачиваем автотест"]]
+    : [["Capture", "Receive two webhooks"], ["Redact", "Replace secrets"], ["Replay", "Test their order"], ["Export", "Download the test"]];
   return <ol className="productFlow" aria-label={tr("Как работает HookCapsule", "How HookCapsule works")}>{steps.map(([title, detail], index) => <li className={index <= active ? "active" : ""} key={title}><span className="flowIndex">0{index + 1}</span><div><b>{title}</b><small>{detail}</small></div></li>)}</ol>;
 }
 
